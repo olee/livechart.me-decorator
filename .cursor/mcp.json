@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    // Start firefox before with "C:\Program Files\Mozilla Firefox\firefox.exe" --marionette --remote-debugging-port
+    "firefox-devtools": {
+      "command": "npx",
+      "args": ["-y", "@mozilla/firefox-devtools-mcp@latest", "--connect-existing"],
+      "env": {
+        "START_URL": "about:blank"
+      }
+    }
+  }
+}
