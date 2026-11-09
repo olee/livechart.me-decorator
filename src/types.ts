@@ -5,13 +5,7 @@ export interface AnimeInfo {
     readonly id: string;
     readonly title: string;
     readonly anilistId?: number;
-    readonly streams: readonly StreamInfo[];
     readonly updatedAt: number;
-}
-
-export interface StreamInfo {
-    readonly href: string;
-    readonly logo?: string;
 }
 
 export class RateLimitError extends Error {
@@ -26,6 +20,6 @@ export function isInfoOutdated(info: AnimeInfo) {
     const lastUpdatedSince = Date.now() - (info.updatedAt || 0);
     return (
         info.version !== ANIME_INFO_VERSION ||
-        lastUpdatedSince > ONE_HOUR * (info.streams.length === 0 ? 6 : 24 * 2)
+        lastUpdatedSince > ONE_HOUR * 24 * 2
     );
 }

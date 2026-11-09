@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         livechart.me utilities
 // @namespace    http://tampermonkey.net/
-// @version      0.2.0
+// @version      0.3.0
 // @description  Add watch links to livechart.me timetable
 // @author       You
 // @match        https://www.livechart.me/*
@@ -7993,7 +7993,7 @@
 
   // src/genql/index.ts
   var typeMap = linkTypeMap(types_default);
-  var createClient2 = function(options) {
+  var createClient2 = function (options) {
     return createClient({
       url: "https://graphql.anilist.co",
       ...options,
@@ -8117,7 +8117,7 @@
   var ONE_HOUR = 1e3 * 60 * 60;
   function isInfoOutdated(info) {
     const lastUpdatedSince = Date.now() - (info.updatedAt || 0);
-    return info.version !== ANIME_INFO_VERSION || lastUpdatedSince > ONE_HOUR * (info.streams.length === 0 ? 6 : 24 * 2);
+    return info.version !== ANIME_INFO_VERSION || lastUpdatedSince > ONE_HOUR * 24 * 2;
   }
 
   // src/getAnimeInfo.ts
@@ -8164,7 +8164,13 @@
     }
     return templateEl.content;
   }
-  var ANIME_INFO_STREAMS_SELECTOR = '[data-controller="anime-details"] .grid.md\\:grid-cols-2 .card.bg-base-300 .flex .flex-1 a';
+  function resolveAnilistId(doc) {
+    const linkElements = Array.from(doc.querySelectorAll("a"));
+    const fromLinks = findAnilistId(linkElements);
+    if (fromLinks) {
+      return fromLinks;
+    }
+  }
   function processAnimeInfo(doc) {
     const ogUrl = doc.querySelector('meta[property="og:url"]')?.content;
     if (!ogUrl) {
@@ -8178,17 +8184,11 @@
     if (!title) {
       throw new Error(`Could not find title for anime ${ogUrl}`);
     }
-    const linkElements = Array.from(doc.querySelectorAll("a"));
-    const anilistId = findAnilistId(linkElements);
-    const streams = Array.from(doc.querySelectorAll(ANIME_INFO_STREAMS_SELECTOR)).map((x) => ({
-      href: x.href,
-      logo: x.parentElement?.previousSibling?.src
-    })).filter((x) => !x.href.includes("crunchyroll.com/videos"));
+    const anilistId = resolveAnilistId(doc);
     const info = Object.freeze({
       version: ANIME_INFO_VERSION,
       id,
       title,
-      streams,
       anilistId,
       updatedAt: Date.now()
     });
@@ -8215,106 +8215,140 @@
 
   // src/decorate.tsx
   var anilistStatusRef = createRef();
+  var ANIME_BLOCK_SELECTOR = ".lc-timetable-anime-block";
+  var ANIME_ID_DATASET_KEYS = ["animeItemId", "scheduleAnimeId"];
+  var PROGRESS_BUTTON_SELECTOR = '[data-controller="progress-increment-button"] button, [data-schedule-anime-target=progressJumpButton]';
+  function getAnimeBlockId(el) {
+    for (const key of ANIME_ID_DATASET_KEYS) {
+      const id = el.dataset[key];
+      if (id) {
+        return id;
+      }
+    }
+  }
+  function getEpisodeFromAnimeBlock(el, progressBtn) {
+    const progressRoot = el.querySelector('[data-controller="progress-increment-button"]');
+    const rangesRaw = progressRoot?.dataset.progressIncrementButtonEpisodeRangesValue;
+    if (rangesRaw) {
+      try {
+        const ranges = JSON.parse(rangesRaw);
+        if (Array.isArray(ranges) && ranges.length > 0) {
+          const last = ranges[ranges.length - 1];
+          if (Array.isArray(last) && last.length >= 5) {
+            const episode = Number(last[4]);
+            if (!Number.isNaN(episode)) {
+              return episode;
+            }
+          }
+        }
+      } catch {
+      }
+    }
+    const labelText = el.querySelector(".lc-timetable-anime-block__label")?.textContent;
+    const fromLabel = Number(labelText?.match(/EP\s*(\d+)/i)?.[1]);
+    if (!Number.isNaN(fromLabel) && fromLabel > 0) {
+      return fromLabel;
+    }
+    const fromTitle = Number(progressBtn?.title?.match(/\d+/)?.[0]);
+    if (!Number.isNaN(fromTitle) && fromTitle > 0 && progressBtn?.title?.toLowerCase().includes("progress")) {
+      return fromTitle;
+    }
+    const progressValue = Number(progressRoot?.dataset.progressIncrementButtonProgressValue);
+    if (!Number.isNaN(progressValue)) {
+      return progressValue + 1;
+    }
+  }
   async function decoratePage() {
-    const headerEl = document.querySelector(
-      '[data-controller="schedule"] .lc-chip-button.lc-chip-button-outline:last-of-type'
-    );
-    if (headerEl) {
+    const headerMount = document.querySelector(".lc-timetable-host")?.previousElementSibling?.children[0];
+    if (headerMount) {
       const btn = isAuthenticated() ? /* @__PURE__ */ createElement(createFragment, null, /* @__PURE__ */ createElement(
         "button",
         {
-          class: "lc-chip-button lc-chip-button-outline",
-          onClick: () => logout()
+          class: "lcm3-button flex select-none items-center justify-center lcm3-button--outlined lcm3-button--sm lcm3-button--round",
+          onClick: () => logout(),
+          title: "Logout from AniList"
         },
         /* @__PURE__ */ createElement("img", { class: "w-5 mr-2", src: "https://anilist.co/img/icons/favicon-32x32.png" }),
-        "Logout"
+        /* @__PURE__ */ createElement("span", { class: "lcm3-button__label shrink text-center truncate" }, "Logout")
       ), /* @__PURE__ */ createElement("div", { class: "h-8 px-2 rounded-full border border-base-content/20 flex items-center min-w-0" }, /* @__PURE__ */ createElement("img", { class: "w-5 mr-2", src: "https://anilist.co/img/icons/favicon-32x32.png" }), /* @__PURE__ */ createElement("span", { ref: anilistStatusRef, class: "truncate" }, "Logged in"))) : /* @__PURE__ */ createElement(
         "a",
         {
-          class: "lc-chip-button lc-chip-button-outline",
+          class: "lcm3-button flex select-none items-center justify-center lcm3-button--outlined lcm3-button--sm lcm3-button--round",
           href: getLoginUrl(),
           title: "Login with AniList"
         },
         /* @__PURE__ */ createElement("img", { class: "w-5", src: "https://anilist.co/img/icons/favicon-32x32.png" })
       );
-      headerEl.after(...Array.isArray(btn) ? btn : [btn]);
+      headerMount.after(...Array.isArray(btn) ? btn : [btn]);
     }
-    const elements = document.querySelectorAll(".lc-timetable-anime-block");
-    for (let el of elements) {
-      await decorateAnimeBlock(el, true);
-    }
-    for (let el of elements) {
-      await decorateAnimeBlock(el);
-    }
+    bindProgressSync();
   }
-  async function decorateAnimeBlock(el, disableFetch = false) {
-    const id = el.dataset.scheduleAnimeId;
-    if (!id) {
-      throw new Error("No anime id data attribute found");
-    }
-    const info = disableFetch ? loadAnimeInfo(id) : await getAnimeInfo(id);
-    if (!info) {
+  function bindProgressSync() {
+    const root = document.querySelector(".lc-timetable-host") || document.body;
+    if (!(root instanceof HTMLElement) || root.dataset.anilistProgressBound) {
       return;
     }
-    const topStream = info.streams.find((x) => x.href.includes("crunchyroll")) || info.streams[0];
-    if (topStream) {
-      let watchBtnContainer = el.querySelector(".lc-tt-action-button-wrap");
-      if (!watchBtnContainer) {
-        watchBtnContainer = /* @__PURE__ */ createElement("div", { class: "overflow-hidden lc-tt-action-button-wrap" }, /* @__PURE__ */ createElement(
-          "a",
-          {
-            class: "lc-tt-action-button lc-release-schedule-action-button lc-btn-xs",
-            href: topStream.href,
-            target: "_blank",
-            rel: "nofollow noopener",
-            title: "Watch"
-          },
-          /* @__PURE__ */ createElement("img", { class: "h-4", src: topStream.logo })
-        ));
-        el.append(watchBtnContainer);
+    root.dataset.anilistProgressBound = "true";
+    root.addEventListener("click", async (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
       }
+      const progressBtn = target.closest(PROGRESS_BUTTON_SELECTOR);
+      if (!(progressBtn instanceof HTMLElement)) {
+        return;
+      }
+      const block = progressBtn.closest(ANIME_BLOCK_SELECTOR);
+      if (!block) {
+        return;
+      }
+      const id = getAnimeBlockId(block);
+      if (!id) {
+        return;
+      }
+      const episode = getEpisodeFromAnimeBlock(block, progressBtn);
+      if (episode === void 0 || Number.isNaN(episode)) {
+        console.warn(`[livechart-toolkit] Could not find episode number`);
+        return;
+      }
+      const info = loadAnimeInfo(id) || await getAnimeInfo(id);
+      if (!info) {
+        console.warn(`[livechart-toolkit] No anime info found for anime id ${id}`);
+        return;
+      }
+      await delay(100);
+      await syncAnilistProgress(info, episode);
+    });
+  }
+  async function syncAnilistProgress(info, episode) {
+    if (!info.anilistId || !isAuthenticated()) {
+      return;
     }
-    const progressBtn = el.querySelector(
-      "[data-schedule-anime-target=progressJumpButton]"
-    );
-    if (progressBtn && !progressBtn.dataset.decorated) {
-      const title = progressBtn.title;
-      const episode = Number(title.match(/\d+/)?.[0]);
-      if (!Number.isNaN(episode)) {
-        progressBtn.addEventListener("click", async () => {
-          await delay(100);
-          const shortTitle = getShortName(info.title);
-          if (info.anilistId && isAuthenticated()) {
-            let setWatching = true;
-            let status = await getStatus(info.anilistId);
-            if (status) {
-              if (status.status === "COMPLETED") {
-                setStatus(`Status already complete: "${shortTitle}`);
-                return;
-              }
-              if (status.progress && status.progress >= episode) {
-                setStatus(`Episode already watched: "${shortTitle}`);
-                return;
-              }
-              setWatching = Boolean(
-                status.status !== "CURRENT" && status.media?.episodes && episode < status.media.episodes
-              );
-              setStatus(`Updating "${shortTitle}"...`);
-            } else {
-              setStatus(`Adding "${shortTitle}"...`);
-            }
-            try {
-              await updateProgress(info.anilistId, episode, setWatching);
-              setStatus(`Updated "${shortTitle}" to episode ${episode}`);
-            } catch (error) {
-              console.error("Failed to update progress on AniList", error);
-              setStatus(`Error updating "${shortTitle}"`, true);
-            }
-            await delay(5e3);
-          }
-        });
-        progressBtn.dataset.decorated = "true";
+    const shortTitle = getShortName(info.title);
+    let setWatching = true;
+    const status = await getStatus(info.anilistId);
+    if (status) {
+      if (status.status === "COMPLETED") {
+        setStatus(`Status already complete: "${shortTitle}`);
+        return;
       }
+      if (status.progress && status.progress >= episode) {
+        setStatus(`Episode already watched: "${shortTitle}`);
+        return;
+      }
+      setWatching = Boolean(
+        status.status !== "CURRENT" && status.media?.episodes && episode < status.media.episodes
+      );
+      setStatus(`Updating "${shortTitle}"...`);
+    } else {
+      setStatus(`Adding "${shortTitle}"...`);
+    }
+    try {
+      await updateProgress(info.anilistId, episode, setWatching);
+      setStatus(`Updated "${shortTitle}" to episode ${episode}`);
+    } catch (error) {
+      console.error("[livechart-toolkit] Failed to update progress on AniList", error);
+      setStatus(`Error updating "${shortTitle}"`, true);
     }
   }
   function setStatus(status, error) {
@@ -8330,20 +8364,8 @@
   }
 
   // src/index.ts
-  var streamOverrides = JSON.parse(localStorage.getItem(`stream-overrides`) || "{}");
-  async function addStreamOverride(id, href, logo = "https://u.livechart.me/streaming_service/248/logo/e0e43ed5e6191cea23520a1c91808779.png/small.png") {
-    streamOverrides[id] = { href, logo };
-    localStorage.setItem(`stream-overrides`, JSON.stringify(streamOverrides));
-    const info = loadAnimeInfo(id);
-    if (info) {
-      saveAnimeInfo({ ...info, streams: [{ href, logo }] });
-      for (let el of document.querySelectorAll(".timetable-anime-block")) {
-        await decorateAnimeBlock(el, true);
-      }
-    }
-  }
+  console.log("Loading livechart.me toolkit");
   window.livechartToolkit = {
-    addStreamOverride,
     getAnimeInfo
   };
   if (window.location.pathname.startsWith("/schedule")) {

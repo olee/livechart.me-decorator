@@ -1,6 +1,6 @@
 import { findAnilistId } from "./anilist";
 import { loadAnimeInfo, saveAnimeInfo } from "./persistence";
-import { RateLimitError, isInfoOutdated, type AnimeInfo, type StreamInfo, ANIME_INFO_VERSION } from "./types";
+import { ANIME_INFO_VERSION, RateLimitError, isInfoOutdated, type AnimeInfo } from "./types";
 
 declare global {
     var process: {
@@ -66,8 +66,13 @@ Important tags:
 <meta property="og:title" content="TITLE">
 */
 
-const ANIME_INFO_STREAMS_SELECTOR =
-    '[data-controller="anime-details"] .grid.md\\:grid-cols-2 .card.bg-base-300 .flex .flex-1 a';
+function resolveAnilistId(doc: ParentNode): number | undefined {
+    const linkElements = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a'));
+    const fromLinks = findAnilistId(linkElements);
+    if (fromLinks) {
+        return fromLinks;
+    }
+}
 
 export function processAnimeInfo(doc: ParentNode) {
     const ogUrl = doc.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content;
@@ -84,23 +89,13 @@ export function processAnimeInfo(doc: ParentNode) {
         throw new Error(`Could not find title for anime ${ogUrl}`);
     }
 
-    // example: https://anilist.co/anime/163076
-    const linkElements = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a'));
-    const anilistId = findAnilistId(linkElements);
-
-    const streams = Array.from(doc.querySelectorAll<HTMLAnchorElement>(ANIME_INFO_STREAMS_SELECTOR))
-        .map<StreamInfo>(x => ({
-            href: x.href,
-            logo: (x.parentElement?.previousSibling as HTMLImageElement | undefined)?.src,
-        }))
-        .filter(x => !x.href.includes('crunchyroll.com/videos'));
+    const anilistId = resolveAnilistId(doc);
 
     const info = Object.freeze<AnimeInfo>({
         version: ANIME_INFO_VERSION,
         id,
         title,
-        streams,
-        anilistId: anilistId,
+        anilistId,
         updatedAt: Date.now(),
     });
     console.debug(`Fetched anime info [${id}] "${info.title}"`, info);
