@@ -7993,7 +7993,7 @@
 
   // src/genql/index.ts
   var typeMap = linkTypeMap(types_default);
-  var createClient2 = function (options) {
+  var createClient2 = function(options) {
     return createClient({
       url: "https://graphql.anilist.co",
       ...options,
@@ -8217,7 +8217,7 @@
   var anilistStatusRef = createRef();
   var ANIME_BLOCK_SELECTOR = ".lc-timetable-anime-block";
   var ANIME_ID_DATASET_KEYS = ["animeItemId", "scheduleAnimeId"];
-  var PROGRESS_BUTTON_SELECTOR = '[data-controller="progress-increment-button"] button, [data-schedule-anime-target=progressJumpButton]';
+  var PROGRESS_CONTROL_SELECTOR = ".lc-timetable-anime-block__my-progress";
   function getAnimeBlockId(el) {
     for (const key of ANIME_ID_DATASET_KEYS) {
       const id = el.dataset[key];
@@ -8294,11 +8294,11 @@
       if (!(target instanceof Element)) {
         return;
       }
-      const progressBtn = target.closest(PROGRESS_BUTTON_SELECTOR);
-      if (!(progressBtn instanceof HTMLElement)) {
+      const progressControl = target.closest(PROGRESS_CONTROL_SELECTOR);
+      if (!progressControl) {
         return;
       }
-      const block = progressBtn.closest(ANIME_BLOCK_SELECTOR);
+      const block = progressControl.closest(ANIME_BLOCK_SELECTOR);
       if (!block) {
         return;
       }
@@ -8306,7 +8306,7 @@
       if (!id) {
         return;
       }
-      const episode = getEpisodeFromAnimeBlock(block, progressBtn);
+      const episode = getEpisodeFromAnimeBlock(block, progressControl.querySelector("button"));
       if (episode === void 0 || Number.isNaN(episode)) {
         console.warn(`[livechart-toolkit] Could not find episode number`);
         return;

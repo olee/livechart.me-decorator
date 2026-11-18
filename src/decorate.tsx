@@ -10,7 +10,7 @@ const anilistStatusRef = createRef<HTMLElement>();
 
 const ANIME_BLOCK_SELECTOR = '.lc-timetable-anime-block';
 const ANIME_ID_DATASET_KEYS = ['animeItemId', 'scheduleAnimeId'] as const;
-const PROGRESS_BUTTON_SELECTOR = '[data-controller="progress-increment-button"] button, [data-schedule-anime-target=progressJumpButton]';
+const PROGRESS_CONTROL_SELECTOR = '.lc-timetable-anime-block__my-progress';
 
 function getAnimeBlockId(el: HTMLElement): string | undefined {
     for (const key of ANIME_ID_DATASET_KEYS) {
@@ -106,11 +106,11 @@ function bindProgressSync() {
         if (!(target instanceof Element)) {
             return;
         }
-        const progressBtn = target.closest(PROGRESS_BUTTON_SELECTOR);
-        if (!(progressBtn instanceof HTMLElement)) {
+        const progressControl = target.closest<HTMLElement>(PROGRESS_CONTROL_SELECTOR);
+        if (!progressControl) {
             return;
         }
-        const block = progressBtn.closest<HTMLElement>(ANIME_BLOCK_SELECTOR);
+        const block = progressControl.closest<HTMLElement>(ANIME_BLOCK_SELECTOR);
         if (!block) {
             return;
         }
@@ -119,7 +119,7 @@ function bindProgressSync() {
         if (!id) {
             return;
         }
-        const episode = getEpisodeFromAnimeBlock(block, progressBtn);
+        const episode = getEpisodeFromAnimeBlock(block, progressControl.querySelector('button'));
         if (episode === undefined || Number.isNaN(episode)) {
             console.warn(`[livechart-toolkit] Could not find episode number`);
             return;
