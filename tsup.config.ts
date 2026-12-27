@@ -1,9 +1,10 @@
 import { defineConfig } from 'tsup';
+import { version } from './package.json';
 
 const userScriptHeader = `// ==UserScript==
 // @name         livechart.me utilities
 // @namespace    http://tampermonkey.net/
-// @version      0.3.0
+// @version      ${version}
 // @description  Add watch links to livechart.me timetable
 // @author       You
 // @match        https://www.livechart.me/*

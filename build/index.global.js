@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         livechart.me utilities
 // @namespace    http://tampermonkey.net/
-// @version      0.3.0
+// @version      1.0.0
 // @description  Add watch links to livechart.me timetable
 // @author       You
 // @match        https://www.livechart.me/*
@@ -8311,7 +8311,7 @@
         console.warn(`[livechart-toolkit] Could not find episode number`);
         return;
       }
-      const info = loadAnimeInfo(id) || await getAnimeInfo(id);
+      const info = await getAnimeInfo(id);
       if (!info) {
         console.warn(`[livechart-toolkit] No anime info found for anime id ${id}`);
         return;

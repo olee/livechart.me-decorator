@@ -1,6 +1,5 @@
 import { createElement, createFragment, createRef } from '@/jsx-factory';
 import getAnimeInfo from './getAnimeInfo';
-import { loadAnimeInfo } from './persistence';
 import type { AnimeInfo } from './types';
 
 import * as anilist from './anilist';
@@ -125,7 +124,7 @@ function bindProgressSync() {
             return;
         }
 
-        const info = loadAnimeInfo(id) || await getAnimeInfo(id);
+        const info = await getAnimeInfo(id);
         if (!info) {
             console.warn(`[livechart-toolkit] No anime info found for anime id ${id}`);
             return;
